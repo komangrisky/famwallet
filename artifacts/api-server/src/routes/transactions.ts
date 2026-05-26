@@ -237,7 +237,7 @@ Kembalikan JSON array dengan format berikut (tidak ada teks lain):
 ]`;
 
   const result = await geminiClient.generateContent({
-    model: "gemini-2.0-flash",
+    model: "gemini-1.5-flash",
     contents: [{ role: "user", parts: [{ text: prompt }] }],
   });
 
@@ -282,7 +282,7 @@ Kembalikan JSON array dengan format berikut (tidak ada teks lain):
 ]`;
 
   const result = await geminiClient.generateContent({
-    model: "gemini-2.0-flash",
+    model: "gemini-1.5-flash",
     contents: [
       {
         role: "user",

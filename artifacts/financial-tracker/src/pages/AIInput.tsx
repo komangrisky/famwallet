@@ -49,8 +49,13 @@ export default function AIInput() {
           toast({ description: "Tidak menemukan transaksi dalam teks tersebut." });
         }
       },
-      onError: () => {
-        toast({ variant: "destructive", title: "Gagal memproses", description: "Coba kalimat lain." });
+      onError: (err: unknown) => {
+        const status = (err as { status?: number })?.status;
+        if (status === 429) {
+          toast({ variant: "destructive", title: "Kuota AI habis", description: "Batas penggunaan Gemini API tercapai. Coba lagi beberapa menit." });
+        } else {
+          toast({ variant: "destructive", title: "Gagal memproses", description: "Coba kalimat lain atau periksa koneksi." });
+        }
       }
     });
   }, [text, parseText, toast]);
