@@ -11,6 +11,7 @@ import {
   ParseReceiptBody,
 } from "@workspace/api-zod";
 import { geminiClient } from "../lib/gemini";
+import { parseTransactionText } from "../lib/fallbackParser";
 
 const router: IRouter = Router();
 
@@ -211,12 +212,15 @@ router.post("/transactions/parse-text", async (req, res) => {
   }
 
   const categories = await db.select().from(categoriesTable);
-  const catList = categories.map((c) => `${c.id}: ${c.name} (${c.type})`).join("\n");
-  const today = new Date().toISOString().split("T")[0];
+  const inputText = parsed.data.text;
 
-  const prompt = `Kamu adalah asisten keuangan keluarga. Parse teks berikut menjadi daftar transaksi keuangan.
+  try {
+    const catList = categories.map((c) => `${c.id}: ${c.name} (${c.type})`).join("\n");
+    const today = new Date().toISOString().split("T")[0];
 
-Teks: "${parsed.data.text}"
+    const prompt = `Kamu adalah asisten keuangan keluarga. Parse teks berikut menjadi daftar transaksi keuangan.
+
+Teks: "${inputText}"
 
 Daftar kategori yang tersedia:
 ${catList}
@@ -236,18 +240,21 @@ Kembalikan JSON array dengan format berikut (tidak ada teks lain):
   }
 ]`;
 
-  const result = await geminiClient.generateContent({
-    model: "gemini-2.0-flash-lite",
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-  });
+    const result = await geminiClient.generateContent({
+      model: "gemini-2.0-flash-lite",
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+    });
 
-  const text = result.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]";
-  const jsonMatch = text.match(/\[[\s\S]*/);
-  const cleanJson = jsonMatch ? jsonMatch[0].replace(/```json?|```/g, "").trim() : "[]";
-  let transactions = [];
-  try { transactions = JSON.parse(cleanJson); } catch { transactions = []; }
-
-  res.json(transactions);
+    const text = result.candidates?.[0]?.content?.parts?.[0]?.text ?? "[]";
+    const jsonMatch = text.match(/\[[\s\S]*/);
+    const cleanJson = jsonMatch ? jsonMatch[0].replace(/```json?|```/g, "").trim() : "[]";
+    let transactions = [];
+    try { transactions = JSON.parse(cleanJson); } catch { transactions = []; }
+    res.json(transactions);
+  } catch {
+    const transactions = parseTransactionText(inputText, categories);
+    res.json(transactions);
+  }
 });
 
 router.post("/transactions/parse-receipt", async (req, res) => {
