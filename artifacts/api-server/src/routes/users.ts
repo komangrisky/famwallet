@@ -2,12 +2,10 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import { clerkAuth, requireAuth, getClerkUserId } from "../middlewares/auth";
+import { requireAuth, getClerkUserId } from "../middlewares/auth";
 import { UpsertMyProfileBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-
-router.use(clerkAuth);
 
 router.get("/users/me", async (req, res) => {
   const clerkUserId = getClerkUserId(req);
@@ -20,7 +18,7 @@ router.get("/users/me", async (req, res) => {
   const user = users[0];
 
   if (!user) {
-    res.status(401).json({ error: "Profile not found" });
+    res.status(404).json({ error: "Profile not found" });
     return;
   }
 

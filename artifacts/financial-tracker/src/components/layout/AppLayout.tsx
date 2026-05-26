@@ -42,18 +42,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         const isActive = location === item.href;
         const Icon = item.icon;
         return (
-          <Link key={item.href} href={item.href} onClick={() => setMobileMenuOpen(false)}>
-            <a
-              className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
-                isActive
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-              data-testid={`nav-link-${item.href.replace("/", "")}`}
-            >
-              <Icon className="h-5 w-5" />
-              {item.name}
-            </a>
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={() => setMobileMenuOpen(false)}
+            className={`flex items-center gap-3 px-3 py-2 rounded-md transition-colors ${
+              isActive
+                ? "bg-primary/10 text-primary font-medium"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            }`}
+            data-testid={`nav-link-${item.href.replace("/", "")}`}
+          >
+            <Icon className="h-5 w-5" />
+            {item.name}
           </Link>
         );
       })}

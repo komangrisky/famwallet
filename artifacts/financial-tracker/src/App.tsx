@@ -1,12 +1,13 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { queryClient } from "@/lib/queryClient";
 import NotFound from "@/pages/not-found";
 import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
+import type { UserProfile } from "@workspace/api-client-react";
 
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
@@ -29,58 +30,39 @@ function stripBase(path: string): string {
     : path;
 }
 
-function SignInPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-12">
-      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
-    </div>
-  );
+const ProfileContext = createContext<{
+  profile: UserProfile | undefined;
+  isLoading: boolean;
+  hasProfile: boolean;
+}>({ profile: undefined, isLoading: true, hasProfile: false });
+
+function useProfile() {
+  return useContext(ProfileContext);
 }
 
-function SignUpPage() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-12">
-      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
-    </div>
-  );
-}
+function ProfileProvider({ children }: { children: React.ReactNode }) {
+  const { userId, isLoaded } = useAuth();
 
-function HomeRedirect() {
-  return (
-    <>
-      <Show when="signed-in">
-        <Redirect to="/dashboard" />
-      </Show>
-      <Show when="signed-out">
-        <Landing />
-      </Show>
-    </>
-  );
-}
-
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
-  const { data: profile, isLoading, error } = useGetMyProfile({
-    query: { retry: false, queryKey: getGetMyProfileQueryKey() }
+  const { data: profile, isLoading } = useGetMyProfile({
+    query: {
+      enabled: isLoaded && !!userId,
+      retry: false,
+      staleTime: 60_000,
+      gcTime: Infinity,
+      refetchOnWindowFocus: false,
+      refetchOnMount: false,
+      queryKey: getGetMyProfileQueryKey(),
+    }
   });
 
-  const [location] = useLocation();
-
-  if (isLoading) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Memuat...</div>;
-  }
-
-  if ((error || !profile) && location !== "/onboarding") {
-    return <Redirect to="/onboarding" />;
-  }
-
-  if (profile && location === "/onboarding") {
-    return <Redirect to="/dashboard" />;
-  }
-
   return (
-    <AppLayout>
-      <Component />
-    </AppLayout>
+    <ProfileContext.Provider value={{
+      profile,
+      isLoading: !isLoaded || (!!userId && isLoading),
+      hasProfile: !!profile,
+    }}>
+      {children}
+    </ProfileContext.Provider>
   );
 }
 
@@ -94,9 +76,10 @@ function ClerkQueryClientCacheInvalidator() {
       const userId = user?.id ?? null;
       if (
         prevUserIdRef.current !== undefined &&
+        prevUserIdRef.current !== null &&
         prevUserIdRef.current !== userId
       ) {
-        qc.clear();
+        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
       }
       prevUserIdRef.current = userId;
     });
@@ -107,11 +90,69 @@ function ClerkQueryClientCacheInvalidator() {
 }
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Memuat...</div>;
+  }
+
+  if (!isSignedIn) {
+    return <Redirect to="/sign-in" />;
+  }
+
+  return <>{children}</>;
+}
+
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { profile, isLoading, hasProfile } = useProfile();
+  const [location] = useLocation();
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Memuat...</div>;
+  }
+
+  if (!hasProfile && location !== "/onboarding") {
+    return <Redirect to="/onboarding" />;
+  }
+
+  if (hasProfile && location === "/onboarding") {
+    return <Redirect to="/dashboard" />;
+  }
+
   return (
-    <>
-      <Show when="signed-in">{children}</Show>
-      <Show when="signed-out"><Redirect to="/sign-in" /></Show>
-    </>
+    <AppLayout>
+      <Component />
+    </AppLayout>
+  );
+}
+
+function HomeRedirect() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded) {
+    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">Memuat...</div>;
+  }
+
+  if (isSignedIn) {
+    return <Redirect to="/dashboard" />;
+  }
+
+  return <Landing />;
+}
+
+function SignInPage() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-12">
+      <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
+    </div>
+  );
+}
+
+function SignUpPage() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-12">
+      <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+    </div>
   );
 }
 
@@ -129,47 +170,49 @@ function ClerkProviderWithRoutes() {
     >
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
-        <Switch>
-          <Route path="/" component={HomeRedirect} />
-          <Route path="/sign-in/*?" component={SignInPage} />
-          <Route path="/sign-up/*?" component={SignUpPage} />
+        <ProfileProvider>
+          <Switch>
+            <Route path="/" component={HomeRedirect} />
+            <Route path="/sign-in/*?" component={SignInPage} />
+            <Route path="/sign-up/*?" component={SignUpPage} />
 
-          <Route path="/onboarding">
-            <AuthGuard>
-              <ProtectedRoute component={Onboarding} />
-            </AuthGuard>
-          </Route>
+            <Route path="/onboarding">
+              <AuthGuard>
+                <ProtectedRoute component={Onboarding} />
+              </AuthGuard>
+            </Route>
 
-          <Route path="/dashboard">
-            <AuthGuard><ProtectedRoute component={Dashboard} /></AuthGuard>
-          </Route>
+            <Route path="/dashboard">
+              <AuthGuard><ProtectedRoute component={Dashboard} /></AuthGuard>
+            </Route>
 
-          <Route path="/transactions">
-            <AuthGuard><ProtectedRoute component={Transactions} /></AuthGuard>
-          </Route>
+            <Route path="/transactions">
+              <AuthGuard><ProtectedRoute component={Transactions} /></AuthGuard>
+            </Route>
 
-          <Route path="/ai-input">
-            <AuthGuard><ProtectedRoute component={AIInput} /></AuthGuard>
-          </Route>
+            <Route path="/ai-input">
+              <AuthGuard><ProtectedRoute component={AIInput} /></AuthGuard>
+            </Route>
 
-          <Route path="/budgets">
-            <AuthGuard><ProtectedRoute component={Budgets} /></AuthGuard>
-          </Route>
+            <Route path="/budgets">
+              <AuthGuard><ProtectedRoute component={Budgets} /></AuthGuard>
+            </Route>
 
-          <Route path="/family">
-            <AuthGuard><ProtectedRoute component={Family} /></AuthGuard>
-          </Route>
+            <Route path="/family">
+              <AuthGuard><ProtectedRoute component={Family} /></AuthGuard>
+            </Route>
 
-          <Route path="/report">
-            <AuthGuard><ProtectedRoute component={Report} /></AuthGuard>
-          </Route>
+            <Route path="/report">
+              <AuthGuard><ProtectedRoute component={Report} /></AuthGuard>
+            </Route>
 
-          <Route path="/settings">
-            <AuthGuard><ProtectedRoute component={Settings} /></AuthGuard>
-          </Route>
+            <Route path="/settings">
+              <AuthGuard><ProtectedRoute component={Settings} /></AuthGuard>
+            </Route>
 
-          <Route component={NotFound} />
-        </Switch>
+            <Route component={NotFound} />
+          </Switch>
+        </ProfileProvider>
       </QueryClientProvider>
     </ClerkProvider>
   );
