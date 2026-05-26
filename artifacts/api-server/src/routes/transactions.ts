@@ -211,8 +211,14 @@ router.post("/transactions/parse-text", async (req, res) => {
     return;
   }
 
-  const categories = await db.select().from(categoriesTable);
   const inputText = parsed.data.text;
+  let categories: (typeof categoriesTable.$inferSelect)[] = [];
+
+  try {
+    categories = await db.select().from(categoriesTable);
+  } catch (dbErr) {
+    req.log.warn({ err: dbErr }, "Failed to load categories, continuing with empty list");
+  }
 
   try {
     const catList = categories.map((c) => `${c.id}: ${c.name} (${c.type})`).join("\n");
@@ -250,10 +256,18 @@ Kembalikan JSON array dengan format berikut (tidak ada teks lain):
     const cleanJson = jsonMatch ? jsonMatch[0].replace(/```json?|```/g, "").trim() : "[]";
     let transactions = [];
     try { transactions = JSON.parse(cleanJson); } catch { transactions = []; }
+    req.log.info({ source: "gemini", count: transactions.length }, "parse-text success");
     res.json(transactions);
-  } catch {
-    const transactions = parseTransactionText(inputText, categories);
-    res.json(transactions);
+  } catch (geminiErr) {
+    req.log.warn({ err: (geminiErr as Error)?.message }, "Gemini failed, using fallback parser");
+    try {
+      const transactions = parseTransactionText(inputText, categories);
+      req.log.info({ source: "fallback", count: transactions.length }, "parse-text fallback success");
+      res.json(transactions);
+    } catch (fallbackErr) {
+      req.log.error({ err: fallbackErr }, "Fallback parser also failed");
+      res.json([]);
+    }
   }
 });
 

@@ -1,4 +1,4 @@
-type Category = { id: number; name: string; type: "income" | "expense" };
+type Category = { id: number; name: string; type: "income" | "expense" | "both" };
 
 type ParsedTransaction = {
   categoryId: number | null;
