@@ -53,8 +53,10 @@ export default function AIInput() {
         const status = (err as { status?: number })?.status;
         if (status === 429) {
           toast({ variant: "destructive", title: "Kuota AI habis", description: "Batas penggunaan Gemini API tercapai. Coba lagi beberapa menit." });
+        } else if (status === 401) {
+          toast({ variant: "destructive", title: "Belum login", description: "Selesaikan pengaturan profil terlebih dahulu di halaman Onboarding." });
         } else {
-          toast({ variant: "destructive", title: "Gagal memproses", description: "Coba kalimat lain atau periksa koneksi." });
+          toast({ variant: "destructive", title: "Gagal memproses", description: "Coba kalimat lain atau muat ulang halaman." });
         }
       }
     });

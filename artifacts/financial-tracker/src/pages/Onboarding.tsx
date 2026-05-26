@@ -83,8 +83,10 @@ export default function Onboarding() {
     upsertProfile.mutate(
       { data: values },
       {
-        onSuccess: (data) => {
-          queryClient.setQueryData(getGetMyProfileQueryKey(), data);
+        onSuccess: () => {
+          // Don't update profile cache yet — updating it would cause ProtectedRoute
+          // to immediately redirect away from /onboarding before step 2 is shown.
+          // Cache is updated only when step 2 is completed or skipped.
           setStep(2);
         },
         onError: () => {
@@ -99,6 +101,8 @@ export default function Onboarding() {
   }
 
   function handleSkipIncome() {
+    // Now update the profile cache so ProtectedRoute redirects to dashboard
+    queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
     toast({ title: "Profil disimpan", description: "Selamat datang di FamWallet!" });
     setLocation("/dashboard");
   }
@@ -131,6 +135,8 @@ export default function Onboarding() {
       },
       {
         onSuccess: () => {
+          // Now update the profile cache — redirecting to dashboard is safe
+          queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
           setStep(3);
           setTimeout(() => {
             toast({ title: "Selamat datang di FamWallet! 🎉", description: "Pemasukan awal berhasil dicatat." });
