@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Family Financial Tracker"
+version = "1.0.0"
+id = "artifacts/financial-tracker"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20131
+
+[services.development]
+run = "pnpm --filter @workspace/financial-tracker run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/financial-tracker", "run", "build" ]
+publicDir = "artifacts/financial-tracker/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20131"
+BASE_PATH = "/"
