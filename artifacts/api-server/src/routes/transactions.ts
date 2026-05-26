@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { transactionsTable, categoriesTable, usersTable } from "@workspace/db/schema";
 import { eq, and, gte, lte, desc } from "drizzle-orm";
-import { clerkAuth, requireAuth } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import {
   CreateTransactionBody,
   UpdateTransactionBody,
@@ -15,7 +15,7 @@ import { parseTransactionText } from "../lib/fallbackParser";
 
 const router: IRouter = Router();
 
-router.use(clerkAuth, requireAuth);
+router.use(requireAuth);
 
 function buildTxWhere(userId: number, params: { month?: number; year?: number; categoryId?: number | null; type?: string }) {
   const now = new Date();

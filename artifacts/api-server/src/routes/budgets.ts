@@ -2,12 +2,12 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { budgetsTable, categoriesTable, transactionsTable } from "@workspace/db/schema";
 import { eq, and, gte, lte, sum } from "drizzle-orm";
-import { clerkAuth, requireAuth } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import { CreateBudgetBody, UpdateBudgetBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.use(clerkAuth, requireAuth);
+router.use(requireAuth);
 
 async function enrichBudgetsWithProgress(budgets: (typeof budgetsTable.$inferSelect)[], userId: number) {
   if (budgets.length === 0) return [];

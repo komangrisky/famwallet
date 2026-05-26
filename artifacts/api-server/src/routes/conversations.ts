@@ -2,12 +2,12 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { conversations, messages } from "@workspace/db/schema";
 import { eq, and, asc } from "drizzle-orm";
-import { clerkAuth, requireAuth } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import { geminiClient } from "../lib/gemini";
 
 const router: IRouter = Router();
 
-router.use(clerkAuth, requireAuth);
+router.use(requireAuth);
 
 router.get("/gemini/conversations", async (req, res) => {
   const user = req.dbUser!;

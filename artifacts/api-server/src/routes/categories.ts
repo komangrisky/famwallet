@@ -1,12 +1,12 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { categoriesTable } from "@workspace/db/schema";
-import { clerkAuth, requireAuth } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import { CreateCategoryBody } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.use(clerkAuth, requireAuth);
+router.use(requireAuth);
 
 router.get("/categories", async (_req, res) => {
   const categories = await db.select().from(categoriesTable).orderBy(categoriesTable.name);

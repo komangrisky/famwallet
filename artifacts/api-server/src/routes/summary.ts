@@ -2,12 +2,12 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { transactionsTable, categoriesTable, usersTable, budgetsTable } from "@workspace/db/schema";
 import { eq, and, gte, lte, sum, count, desc } from "drizzle-orm";
-import { clerkAuth, requireAuth } from "../middlewares/auth";
+import { requireAuth } from "../middlewares/auth";
 import { geminiClient } from "../lib/gemini";
 
 const router: IRouter = Router();
 
-router.use(clerkAuth, requireAuth);
+router.use(requireAuth);
 
 function getDateRange(month: number, year: number) {
   const startDate = `${year}-${String(month).padStart(2, "0")}-01`;
