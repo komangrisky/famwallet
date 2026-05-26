@@ -293,7 +293,7 @@ Tulis narasi 2-3 paragraf yang:
 Kembalikan HANYA narasi teks biasa, tidak ada format JSON atau markdown.`;
 
   const result = await geminiClient.generateContent({
-    model: "gemini-1.5-flash",
+    model: "gemini-2.0-flash-lite",
     contents: [{ role: "user", parts: [{ text: prompt }] }],
   });
 
