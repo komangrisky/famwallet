@@ -1,12 +1,12 @@
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
-import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { ClerkProvider, SignIn, SignUp, useAuth } from "@clerk/react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { queryClient } from "@/lib/queryClient";
 import NotFound from "@/pages/not-found";
-import { useGetMyProfile, getGetMyProfileQueryKey } from "@workspace/api-client-react";
+import { useGetMyProfile, getGetMyProfileQueryKey, setAuthTokenGetter } from "@workspace/api-client-react";
 import type { UserProfile } from "@workspace/api-client-react";
 
 import Landing from "@/pages/Landing";
@@ -41,13 +41,19 @@ function useProfile() {
 }
 
 function ProfileProvider({ children }: { children: React.ReactNode }) {
-  const { userId, isLoaded } = useAuth();
+  const { userId, isLoaded, getToken, isSignedIn } = useAuth();
+
+  // Set auth token getter synchronously during render so it is available
+  // before React Query fires the profile query on the same cycle.
+  if (isLoaded) {
+    setAuthTokenGetter(isSignedIn ? () => getToken() : null);
+  }
 
   const { data: profile, isLoading } = useGetMyProfile({
     query: {
       enabled: isLoaded && !!userId,
       retry: false,
-      staleTime: 60_000,
+      staleTime: 5 * 60_000,
       gcTime: Infinity,
       refetchOnWindowFocus: false,
       refetchOnMount: false,
@@ -66,25 +72,17 @@ function ProfileProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ClerkQueryClientCacheInvalidator() {
-  const { addListener } = useClerk();
-  const qc = useQueryClient();
-  const prevUserIdRef = useRef<string | null | undefined>(undefined);
+function ClerkTokenProvider() {
+  const { getToken, isSignedIn } = useAuth();
 
   useEffect(() => {
-    const unsubscribe = addListener(({ user }: { user?: { id: string } | null }) => {
-      const userId = user?.id ?? null;
-      if (
-        prevUserIdRef.current !== undefined &&
-        prevUserIdRef.current !== null &&
-        prevUserIdRef.current !== userId
-      ) {
-        qc.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-      }
-      prevUserIdRef.current = userId;
-    });
-    return unsubscribe;
-  }, [addListener, qc]);
+    if (isSignedIn) {
+      setAuthTokenGetter(() => getToken());
+    } else {
+      setAuthTokenGetter(null);
+    }
+    return () => { setAuthTokenGetter(null); };
+  }, [isSignedIn, getToken]);
 
   return null;
 }
@@ -162,14 +160,14 @@ function ClerkProviderWithRoutes() {
   return (
     <ClerkProvider
       publishableKey={clerkPubKey}
-      proxyUrl={clerkProxyUrl}
+      {...(clerkProxyUrl ? { proxyUrl: clerkProxyUrl } : {})}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       routerPush={(to: string) => setLocation(stripBase(to))}
       routerReplace={(to: string) => setLocation(stripBase(to), { replace: true })}
     >
       <QueryClientProvider client={queryClient}>
-        <ClerkQueryClientCacheInvalidator />
+        <ClerkTokenProvider />
         <ProfileProvider>
           <Switch>
             <Route path="/" component={HomeRedirect} />
